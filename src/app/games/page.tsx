@@ -68,6 +68,11 @@ export default function Games() {
       </p>
       <div className="flex flex-row items-stretch flex-wrap justify-center mt-4 gap-4">
         <GameCard
+          title="Toy Car Obby"
+          link="https://www.roblox.com/games/78128046750142"
+          description="A fun and challenging obby game where you drive a toy car through various obstacles. - I was the programmer for this game."
+        />
+        <GameCard
           title="100 Player Bingo"
           link="https://www.roblox.com/games/94291025019745"
           description="A 100 player bingo game where you can play with your friends or random players. I was the programmer for this game."
