@@ -1,0 +1,430 @@
+---
+title: "A technical look back at MeepCity"
+date: "2026-12-11"
+description: "A technical look back at how MeepCity was built."
+thumbnailUrl: "/blog-content/meepcity/thumbnail.jpg"
+---
+
+If you've been around Roblox for as long as I have (2017 is almost a decade ago, goddamnit!), a game by the name of MeepCity should ring all your bells.
+
+Even if you weren't around for its heyday, it's by far one of the most iconic and recognizable games on the platform, and arguably one of the most successful. Even for today's Roblox landscape - which breaks concurrent player records with millions of players, MeepCity stands at a very respectable 16 _billion_ visits.
+
+A lot can be said about MeepCity and its legacy, and I'm sure that some of you may already be screaming at your monitors about the other big thing the game's known for.
+
+However, today I want to take a different angle at analyzing this game. Let's see how this game was made, how its codebase was structured, and maybe how it has evolved over the years!
+
+# But why MeepCity?
+
+I think MeepCity is a really interesting case study for this era of Roblox development. While there's no shortage of other iconic games I could choose from, MeepCity stands out particularly because of its much more polished and consistent feel.
+
+![The Roblox front page in early 2016](/blog-content/meepcity/front-page.png)
+
+Much of the Roblox landscape at the time was dominated by games that were unapologetically amateur. This is not to say that they were bad - many of them were very fun and enjoyable, but they were often inconsistent in their design, art style, and overall feel.
+
+MeepCity, on the other hand, managed to create a particularly cohesive and polished experience.
+
+!["Playground", photo taken from the MeepCity Wiki](/blog-content/meepcity/playground.png)
+
+Looking back, it's no wonder this game was Roblox's poster child for such a long time. Featuring a consistent art style, a low poly cartoony aesthetic, a clean and impressive UI for the time (we'll get into this later), a Habbo-inspired house design system, mini-games, pets (the Meeps), an iconic [original soundtrack](https://youtube.com/playlist?list=PLRCgfPpKMuMcqA5HNMP0mUsYTE_bUdixM), and, of course, a vibrant social aspect. It was a game that felt like it was made by a professional studio - which is a quite remarkable feat for the Roblox of 2016.
+
+I think it wears its [ToonTown](https://en.wikipedia.org/wiki/Toontown_Online) inspiration on its sleeve, although it's worth mentioning MeepCity doesn't care much to distinguish itself from it. An example is MeepCity's "Playground" area, which was originally strikingly close to Toontown's main area.
+
+MeepCity is a nice "reimagined" version of ToonTown, with aspects from other games like Club Penguin and even Habbo Hotel sprinkled in. It was a game that was very much of its time, but also one that has aged remarkably well.
+
+# The landscape in 2016
+
+Before we dive into any code, let's take a step back and look at how things stood back in 2016.
+
+If you've only started getting into Roblox development in the last few years, it's hard to imagine how drastically different the engine and tooling were a decade ago:
+
+In 2016, the Roblox development landscape was in a transitional era of sorts, between hobbyist sandbox and early professional platform. It was not uncommon for the top games on the platform to be solo-made, or small team projects, using only the limited built-in tooling available at the time.
+
+![The "develop" page in late 2016](/blog-content/meepcity/develop-page.png)
+
+Luau was years from being a thing, so the language was still Lua 5.1 with Roblox-specific extensions. There was no static type checking, string interpolation, or modern task library (the global `wait()`, `spawn()`, and `delay()` were standard instead of `task.wait()`). The global `wait()` was also throttled and unreliable, with a minimum of roughly 1/30th of a second, yet `while wait() do` loops were everywhere.
+
+Much of the code written back then followed standard Lua advice, like caching globals in locals for performance, which left a lot of scripts starting like this:
+
+```lua
+local pcall, _G, script, game, workspace, getfenv, setfenv, getmetatable, setmetatable, math, print, warn, error, assert, coroutine, ypcall, xpcall, select, rawset, rawget, rawequal, pairs, ipairs, next, newproxy, os, tick, loadstring, tostring, tonumber, unpack, string, Instance, type, wait, require, table, Enum = pcall, _G, script, game, workspace, getfenv, setfenv, getmetatable, setmetatable, math, print, warn, error, assert, coroutine, ypcall, xpcall, select, rawset, rawget, rawequal, pairs, ipairs, next, newproxy, os, tick, loadstring, tostring, tonumber, unpack, string, Instance, type, wait, require, table, Enum
+```
+
+This wasn't just superstition: in Lua 5.1, reading a local is cheaper than looking up a global, so it gave a real (if small) speedup. Luau's built-in optimizations have since made it pointless.
+
+The general notion of architecture or "best practices" was also still in its infancy. With few good resources, a lot of people were left to their own devices to figure out how to structure their code. Knit's lineage traces back to this era, starting as "[Team Crazy Game Framework](https://github.com/master3395/TeamCrazyGameFramework)" before becoming AeroGameFramework and, eventually, Knit.
+
+"Single Script Architecture" (SSA) was starting to take shape, even though the name itself wouldn't be coined until around late 2017. The idea was to have a single entry point for the server and client, with all other scripts being modules that were required from that entry point. However, outside of the (then private) DevForum and experienced circles, most still used the "one script per object" approach, which was easier to reason about but harder to maintain.
+
+Multi-place games were common and often required for large games. Remember when "Speedrun 4" would teleport you to a different place every few levels? This pattern was really common, and came from hard engine bottlenecks:
+
+- Mobile devices of the time could have as little as 512 MB–1 GB of RAM, so loading an entire large game into memory often wasn't possible.
+- Roblox's answer to this, Workspace.StreamingEnabled, was notoriously buggy, and most code wasn't written to handle parts that hadn't streamed in yet.
+- A single server instance ran physics, humanoid calculations, and network replication on a single core without modern Luau parallelization or dynamic instance streaming, so cramming 50 players across a big world tanked server performance.
+
+Tools like Rojo wouldn't exist until a year later in 2017, and even then, it was still a very niche tool. Sync tools _did_ exist, but they were few and far between and not widely adopted. Team Create had arrived in 2015, but collaborative script editing wouldn't come until around 2019, so teammates working on the same script could easily overwrite each other's changes.
+
+Custom `MeshPart` support had just arrived in mid-2016, allowing developers to import `.fbx` and `.obj` files from Blender or Maya instead of relying purely on CSG Unions and `SpecialMesh` objects. The same year also brought R15, the 15-part avatar rig that sat alongside the classic R6.
+
+Many of the services we take for granted today didn't exist yet either. There was no `MessagingService` (2019) or `MemoryStoreService` (2020), so anything that had to work across servers was usually built on top of `DataStoreService` or through a custom server solution.
+
+Security was also in a very different place. [Filtering Enabled](https://roblox.fandom.com/wiki/Class:Workspace/FilteringEnabled) (FE) was still an opt-in checkbox on `Workspace` rather than mandatory. Without it, changes made on any client replicated to the server, and from there to every other player. This was a _huge_ security risk, and FE was introduced to fix this by separating the client and server game states. It would take until 2017 for Roblox to start flagging non-FE games as "Experimental Mode" and restricting them, and until 2018 for FE to be forced on every game.
+
+![The FilteringEnabled option](/blog-content/meepcity/filtering-enabled.png)
+
+# MeepCity's codebase
+
+Let's get into the meat and potatoes of this post: MeepCity's codebase.
+
+But wait... How do I even have access to MeepCity's codebase? Well, MeepCity isn't open source, and I don't have any special access to it, but people have reuploaded copies of the game over the years.
+
+Most of these reuploads were copies of a 2017 version, with some containing small alterations or even backdoors. I've scoured through the internet, and after a lot of digging, I was able to find:
+
+- A client-sided snapshot of the game from July 2016, which is the earliest version of the game I could find.
+- A full copy of the game from March 26th, 2017, which includes all client and server code.
+- 18 client-sided snapshots of the game, its sub-places, and its test places, from September 2025.
+
+Not all files were dated, but we can get a rough idea of the earliest possible date of the codebase by checking the newest asset ID in the game. It isn't perfect, but it gives us a ballpark figure for when the code was last updated. The 2017 codebase has an accurate timestamp of March 26th, 2017, and the 2025 snapshots recorded the exact Roblox client version they were saved with, which narrows them down to a single week.
+
+Armed with this information, we're ready to take a deep dive into how the sausage was made.
+
+## The 2017 codebase
+
+I'm going to start and mostly focus on the 2017 codebase, as it is the most complete and representative of how the game was structured at the time.
+
+### One script to rule them all
+
+The first surprise when opening the place file is how _few_ scripts there are. Not a single script hiding in a door, a shop counter, or a fishing rod.
+
+The entire server is a single `Script` in `ServerScriptService`, clocking in at a whopping 7,872 lines. The client is a single `LocalScript` in `StarterGui` that loads over 40 ModuleScripts from `ReplicatedStorage.ClientClasses`, one per feature: `Cafe`, `Doors`, `EstateEdit`, `Fishing`, `Hospital`, `PetShop`, and so on.
+
+That's Single Script Architecture, a good while before the name caught on, in a game where the "one script per object" approach would've been the norm.
+
+Every module follows the exact same template:
+
+```lua
+--[[
+	MEEPCITY
+	ALEXNEWTRON 2017
+	CLIENT CLASS
+	INTERACTABLES
+	THE STEALING OF THIS CODE IS NOOBISH
+--]]
+
+print("Interactables Class Initiated")
+
+local Private = {
+	LocalPlayer = game.Players.LocalPlayer,
+	Constants = require(game.ReplicatedStorage:WaitForChild("Constants")),
+	Classes = {
+		UserPrompt = require(ClientClassContainer:WaitForChild("UserPrompt")),
+		Tween = require(ClientClassContainer:WaitForChild("Interpolate")),
+		-- ...
+	},
+	-- ...
+};
+
+local Public = {};
+```
+
+A `Private` table for internal state and functions, a `Public` table that gets returned, and dependencies grabbed up front. It's a simple form of encapsulation, but it's applied consistently across roughly 50,000 lines of code, and that consistency is a big part of why the codebase is still readable today.
+
+(And yes, every single file tells you that stealing it is noobish. Sorry, Alex.)
+
+### Networking: two remotes and a very long if-statement
+
+The whole game talks through exactly two remotes: a `RemoteFunction` called `Connection` and a `RemoteEvent` called `ConnectionEvent`. Every request type has a numeric ID in a shared `Constants` module, and the server handles them in one giant `if`/`elseif` chain with around 135 branches:
+
+```lua
+Server.Connection.OnServerInvoke = function(PlayerObject, e, ...)
+	local tuples = {...};
+
+	if ( e == Server.Constants.REQUEST_ENTER_DOOR ) then
+		-- ...
+	elseif ( e == Server.Constants.ENTERING_DOOR ) then
+		-- ...
+	elseif ( e == Server.Constants.REQUEST_CREATE_PARTY ) then
+		-- ...
+```
+
+Many modern frameworks do something conceptually similar (one remote, many message types), just with a lookup table instead of 135 comparisons.
+
+Player state flows the other way through plain old `Value` objects. Each player gets a folder under `ReplicatedStorage.PlayerData.<UserId>` with their coins, estate, inventory, current world, and so on. The server writes to them, they replicate for free, and the client listens to `.Changed`. No custom replication needed.
+
+It's not bulletproof, though. In a few places the server takes the client's word for things it should really check itself. For instance, door requests include the world the client _claims_ to be in.
+
+### One server, many worlds
+
+This is my favorite part of the codebase.
+
+MeepCity has a lot of areas: the Playground, the Neighborhood, the Pet Shop, the Pizza Shack, the School, the Hospital, every player's estate... The obvious 2016 solution would be the "Speedrun 4" approach: one place per area, teleporting players between them.
+
+MeepCity instead runs _all_ of them in a single server, as what the code calls **virtual worlds**. A `VirtualWorldsList` module defines the static ones:
+
+```lua
+local StaticWorlds = {
+	EMPTY = 1,
+	ESTATE_DEFAULT = 2,
+	PET_SHOP = 3,
+	CLOTHING_SHOP = 4,
+	FURNITURE_SHOP = 5,
+	NEIGHBORHOOD = 6,
+	-- ...
+	SCHOOL = 17,
+	ESTATE_TIER_3 = 18,
+	HOSPITAL = 19,
+	PARTY_ESTATE = 20,
+	-- ...
+}
+```
+
+On the server, each virtual world is just a folder with `Players`, `Objects`, and `Doors` inside. Doors have their own enter and exit queues, so walking through one is a request to the server rather than a `Touched` event. Estates are virtual worlds too, created on demand with IDs counting up from 10,000.
+
+The client is where the trick happens. Areas you're not in are kept out of the way in `Lighting`, and only the one you're in is in `Workspace`. As for other players, the client checks which world each of them is in, and simply moves everyone else's character out of the `Workspace`, _on your machine only_:
+
+```lua
+if not PlayerIsInVW then
+	local HRP = Object.Character:FindFirstChild("HumanoidRootPart");
+
+	if (HRP ~= nil) then
+		HRP.CFrame = CFrame.new(Vector3.new(0,-200,0));
+	end
+
+	Object.Character.Parent = game.ReplicatedStorage;
+	-- ...
+else
+	Object.Character.Parent = workspace;
+end
+```
+
+From your perspective, you're alone in the Pizza Shack with whoever walked in with you, even though everyone in the server is technically in the same place.
+
+This dodges most of the multi-place problems from earlier. Your device only has to render one area at a time, and players can move between areas without a teleport screen. MeepCity also adjusts detail to your graphics quality setting: below level 5, estates, fences, trees, and tunnels are built from simpler `Low` versions of their models.
+
+Parties reuse the same place file too. Creating a party reserves a private server of the _same_ place, and once it starts up, it deletes every world except the party's estate:
+
+```lua
+function Server.DestroyUnneccessaryWorlds( SafeWorld )
+	print("[PARTY] DESTROYING ALL WORLDS EXCEPT WORLDID " .. SafeWorld);
+	-- ...
+```
+
+In this version, the only thing that lives in a separate place is the Star Ball minigame.
+
+A fun side effect of this design: dying would leave you in a broken state between worlds, so the game doesn't respawn you. It teleports you back to MeepCity instead.
+
+### A backend on Heroku
+
+Remember how there was no `MessagingService` or `MemoryStoreService` back then? MeepCity has its own backend instead. The server talks to a PHP API hosted on Heroku:
+
+```lua
+APIServer = "https://<redacted>.herokuapp.com/games/meepcity/",
+```
+
+Every server regularly sends a heartbeat to it. That heartbeat includes how many players are on PC, tablet, phone, and gamepad, how many are using R15, how many have chat restrictions, the server's Lua memory usage, its `JobId`, and the list of players with their coin balances. The response sends back the current server time, a global list of banned players, a global list of banned boombox sounds, and a unique ID for the server.
+
+The same backend also handled:
+
+- **Parties** across servers: creating, listing, updating, and shutting them down. That's the kind of thing you'd use `MessagingService` for today.
+- **Twitter codes**, back when every game had them.
+- **Item sales counts**, to show which items were popular.
+- **Error reporting**, by hooking `ScriptContext.Error` and sending every server error to the API.
+
+In other words, live analytics, cross-server communication, and global moderation, all built and hosted by one developer. Its retry logic is a bit... optimistic, though. A failed request waits 5 seconds and then calls _itself_ again, forever:
+
+```lua
+function Server.serverRequest(api, data)
+	local r = nil;
+	-- ...
+	pcall(function() r = Server.HTTP:GetAsync(Server.APIServer..""..api..".php?"..data, true); end);
+	if (r == nil) then
+		print("[HTTP] 500 ERROR");
+		wait(5);
+		r = Server.serverRequest(api, data);
+	end
+	return r;
+end
+```
+
+### Building features before Roblox did
+
+A lot of what made MeepCity feel polished was built by hand, because the engine features we'd reach for today didn't exist yet.
+
+**Interaction prompts.** Clicking an interactive piece of furniture within 20 studs either toggles it right away (lamps, sinks, toilets...) or opens a small menu with up to two round icon buttons, like "Power On" and "Change Channel" for a TV, or "Play" and "Set Music" for a boombox. Every frame, the menu is pinned over the object by projecting it to the screen with `Camera:WorldToScreenPoint()`. It's essentially a hand-built `ProximityPrompt`, a few years before Roblox shipped one.
+
+Separately, whenever you're holding something like an ice cream or a coffee, a single action button appears on screen to use it, which also maps to the X button on a gamepad.
+
+**Rounded UI.** There's no `UICorner`, so every rounded panel and button is an image. The UI has around 575 `ImageLabel`s and `ImageButton`s against only 23 `TextButton`s, and 185 of those images use 9-slice scaling (`ScaleType.Slice`) so a single rounded rectangle can stretch to any size without distorting its corners. There are no `UIListLayout`s or `UIGridLayout`s either; everything is positioned by hand.
+
+**Tweens.** All of those bouncy UI animations run on a bundled tweening library with the classic Robert Penner easing functions, stepped manually on every `RenderStepped`. `TweenService` wasn't around yet.
+
+**3D items in the UI.** To preview furniture and items in shop menus, MeepCity uses a community module (Module3D, by CloneTrooper1019 aka. MaximumADHD) that places the actual 3D model in front of the camera and lines it up with a GUI frame. This was years before `ViewportFrame`!
+
+**Player collisions.** Whether players bump into each other is controlled by an extra invisible `Collision` part on each character, which the client turns on and off.
+
+### R6 and R15, side by side
+
+R15 was brand new in 2016, and by early 2017 MeepCity fully supported it, but it didn't force it. Both rig types are handled everywhere, and the server checks `Humanoid.RigType` whenever it needs to.
+
+That's not always simple. Some effects make your character smaller (kid and teen sizes). For R15, the game uses the built-in body scale values on the `Humanoid`. R6 has no such thing, so a separate `ResizeR6` function walks through the whole character and scales every part, joint offset, and mesh by hand.
+
+There's also a neat trick for animation packs. `StarterCharacterScripts` contains an `Animate` script that does nothing:
+
+```lua
+-- Dummy Script --
+
+--[[
+	This script is placed in the Character so that Roblox will put the player's equipped animations in here, then we'll move those animations to the correct Animation script (via a Server script)
+--]]
+```
+
+Roblox fills in the player's equipped animations, and MeepCity moves them into its own `AnimateR6` or `AnimateR15` script.
+
+And if you remember the heartbeat from earlier, the backend tracked how many players were using R15. Alex was keeping an eye on adoption.
+
+### Moderation
+
+I said I wouldn't dwell on _that_ part of MeepCity's legacy, but the code does show some of the measures that were already in place by early 2017.
+
+Parties used to have custom names. In this version, the code that filtered those names is commented out, and every party is simply called "`<Username>'s Party`".
+
+That disabled code also used a custom blocklist on top of Roblox's own filter: 134 words and variations that Roblox's filter didn't catch at the time, including "dating", "date", "love", and a bunch of deliberate misspellings designed to get around it. Clearly, Alex was already fighting an uphill battle.
+
+### Odds and ends
+
+- There's Xbox support. Xbox servers are flagged as such and get different coin rewards and messages.
+- Player data is saved with a community module (stravant's [`PlayerDataStore`](https://devforum.roblox.com/t/playerdatastore-module-for-an-easier-transition-to-using-the-datastoreservice/5105)) instead of raw `DataStoreService` calls.
+- A few disabled "admin" scripts are still sitting in `ServerScriptService`: one to manually edit a player's inventory, one to restore purchases from a list of sales, and one that counts item sales (the most popular item sold over 1.6 million times!). They're a small glimpse into what running a game this big looked like behind the scenes.
+
+## Rewinding to 2016: what was already there
+
+Now that we know what the 2017 codebase looks like, let's go back eight months to July 2016.
+
+This snapshot is a different beast. It wasn't exported from Studio, but saved from a running game by a player, using what's commonly known as a "saveinstance". Since the server never sends its scripts to players, there's no server code at all. What we _do_ get is every single client script, but decompiled from bytecode, which means all comments and formatting are gone. Here's what the `Actions` module looks like:
+
+```lua
+-- params : ...
+
+Public.SetAction = function(ActionId, OnActivate, OnClose, DebounceTime)
+
+  local ActionDetails = Private.Constants.ACTIONS[ActionId]
+  Public.GUI.ActionButton.Image = "rbxassetid://" .. ActionDetails.Image
+  Public.GUI.ActionButton.Fake.Image = Public.GUI.ActionButton.Image
+  Private.CanActivate = ActionDetails.CanActivate
+  Private.OnActivate = OnActivate
+  Private.OnClose = OnClose
+  Private.DebounceTime = DebounceTime
+  Public.CurrentActionID = ActionId
+  Public.GUI.Visible = true
+end
+```
+
+Compare it to the 2017 version, and it's line-for-line the same function. That turns out to be the theme of this whole snapshot.
+
+### The foundation was already there
+
+Only a few months after release, all of the core architecture from the 2017 codebase was already in place:
+
+- The same single `Client` script, loading the same kind of `Private`/`Public` client classes from `ReplicatedStorage.ClientClasses`, 29 of them at this point.
+- The same two remotes, `Connection` and `ConnectionEvent`, called from around 80 places, with numbered message types in `Constants`.
+- The same virtual worlds system, with static worlds 1 through 18 already defined: the Playground, the Neighborhood, the shops, the Pizza Shack, the Ice Cream Parlor, the Cafe, and the School.
+- The same trick of keeping inactive worlds in `Lighting`. The only difference is that other players' characters were also hidden in `Lighting`, rather than `ReplicatedStorage` like in 2017.
+- The same tweening library, the same `Module3D` shop previews, the same artificial player collisions.
+
+Alex clearly figured out how he wanted to build MeepCity before (or very shortly after) launching it, and the next eight months were spent building _on top_ of that foundation rather than rewriting it.
+
+### What came later
+
+What's _missing_ from this snapshot tells us what the game grew into over those eight months. Thirteen client classes from the 2017 version don't exist yet:
+
+`BubbleChat`, `CheesyEffects`, `DayNight`, `Event`, `Fireworks`, `Gamepad`, `Gardening`, `Halloween`, `Holidays`, `Hospital`, `Me`, `Parties`, and `Toys`.
+
+That's the Hospital, parties, gardening, fireworks, the toy shop, the day and night cycle, seasonal events, the custom bubble chat, and the gamepad support, all added after July 2016. The number of named constants also nearly doubled, from 152 to 275, and the highest item ID in the item catalog went from 196 to 443.
+
+Estates were also a lot emptier. In 2016, only three types of furniture could be interacted with: the boombox, the TV, and the sink. By 2017, there were sixteen, including the toilets, showers, lamps, whiteboards, fireplaces, dance floors, and pull-up bars.
+
+Finally, there's no R15-specific code anywhere in this snapshot. All of the R6/R15 handling we saw in the 2017 version came later, as R15 rolled out to the rest of the platform.
+
+## Fast forward: the 2025 snapshots
+
+Let's now jump forward eight and a half years.
+
+These 18 snapshots are also saveinstances, so they're client-only and decompiled, this time with an even less readable naming scheme (`v_u_1`, `v_u_7`...). They were all saved in the same week of September 2025: the tool that made them leaves a note with the Roblox client version it ran on, and Roblox's own release history dates those versions to between September 17th and 30th.
+
+Each snapshot contains the same 304 client scripts, regardless of which place it was saved from. That detail turns out to be the key to how MeepCity is structured today.
+
+### One codebase, many places
+
+Remember how in 2017, everything except Star Ball ran in a single place? That's no longer the case. MeepCity is now split across separate places per area, each with its own place ID: the Playground, the Neighborhood (with Halloween and winter variants), the Pizza Shack, the School, the Hospital, the Ice Cream Parlor, the Cafe, Kart Racing, the Backyard, Mt. Meep, and a Corn Maze.
+
+But they all run the _same_ code. A `Constants` module maps every place ID to an area:
+
+```lua
+["UNIVERSE_PLACEID"] = {
+	[370731277] = v3.Playground,
+	[3345157534] = v3.Neighborhood,
+	[82245126165127] = v3.NeighborhoodHalloween,
+	[4543770840] = v3.NeighborhoodWinter,
+	[3345269329] = v3.PizzaShack,
+	[3272055484] = v3.School,
+	-- ...
+```
+
+Every server publishes which area it's running as in a `ServerUniverseType` value, and the rest of the code branches on it. Moving between areas is a `RequestTeleportToUniverse` call to the server. It's one game, published to many places, that changes its behavior based on where it's running.
+
+Within each place, the virtual worlds are still there too (now in a `NewVirtualWorld` class), so estates and smaller rooms still work the same way they did in 2017.
+
+### A proper test environment
+
+That same `Constants` module has a second mapping, splitting every area into a `PROD` and a `TEST` place:
+
+```lua
+local v15 = {
+	["PROD"] = {
+		[v3.Playground] = { 370731277 },
+		[v3.Neighborhood] = { 3345157534 },
+		-- ...
+	},
+	["TEST"] = {
+		[v3.Playground] = { 436256943 },
+		[v3.Neighborhood] = { 3313009596 },
+		-- ...
+		[v3.HospitalPrimaryCare] = { 18642279611 },
+		-- ...
+	}
+}
+```
+
+All of the test places live in a separate game, "meeps testing", which has been around since June 2016. In 2017, it was only referenced once, to pick a different Star Ball place. Today, it's a full mirror of MeepCity, and with over 4,000 published versions, it has been published more than twice as often as MeepCity itself (around 1,600).
+
+Also note that `HospitalPrimaryCare` only exists in `TEST`. It's an area that, at least as of September 2025, had never made it to the live game.
+
+### Old habits
+
+Something I really like about these snapshots is that you can still see the 2017 codebase underneath.
+
+The `Connection` and `ConnectionEvent` remotes are still there, still used in over 100 places with the same numbered message types. Newer features use a folder of named remotes instead (`RequestTeleportToUniverse`, `RequestDailyReward`, `RequestSendFriendRequest`, and so on), so the networking has been migrated gradually rather than rewritten.
+
+The interaction code went through the same process. The long `if`/`elseif` chain of furniture IDs is gone, replaced by 63 separate modules, one per interactive object: `Bed`, `Blender`, `Microwave`, `SmartVacuum`, `TeeterTotter`, and so on. They still aren't `ProximityPrompt`s, though. There isn't a single one in any of the 18 places.
+
+And the tweening library from 2016? Still there, required by over 120 scripts, against a mere handful of references to `TweenService`. The `Module3D` shop preview module is still there too, even though the game now also uses `ViewportFrame`s.
+
+### New tricks
+
+That's not to say the game is stuck in the past. Plenty of modern features have made their way in:
+
+- **UI:** over 400 `UICorner`s, `ViewportFrame` previews, and a set of `CollectionService` tag listeners that apply effects like gradient rotations, highlights, and slice scaling to any UI element with the right tag.
+- **Modern APIs:** `task.wait()` instead of `wait()`, localization through a `Localize` module, and dedicated classes for voice chat, ads, screen orientation, and player status.
+- **Compliance:** a `Policy` class built on `PolicyService`, which assumes the most restrictive settings (no paid random items, no ads, no paid item trading) until Roblox confirms otherwise.
+- **Feature flags:** a `Flags` module with default values that the server can override at runtime through attributes, without publishing a new version of the game.
+
+Those flags also hint at what's happening on the server we can't see. There's an `INSTANCE_UPDATE_REFRESH_TIME` of 30 seconds, an `HTTP_FAILED_RETRY_TIME` of 5 seconds (the exact same retry delay as the 2017 `serverRequest` function), and a `PUBSUB_RETRY_TIME`. It looks like the external backend and its server heartbeat are very much alive, now alongside Roblox's own cross-server messaging.
+
+# A conclusion
+
+So, what does 9 years of MeepCity's code tell us?
+
+Mostly, that Alex got the foundation right early. The single script, the two remotes, the virtual worlds: all of it was there a few months after launch, and most of it is still there today. When Roblox didn't have something he needed, he built it himself, and when Roblox eventually shipped its own version, he didn't throw his away. He built around it. It isn't always pretty, but a codebase that can absorb nine years of features, a dozen places, a billion players without a rewrite is a pretty good codebase in my book.
+
+It's a reminder of how far Roblox has come. The engine, the tooling, the APIs, the services, and the community have all grown and matured in ways that would have been hard to imagine back when MeepCity got its start.
+
+It's also a reminder of how fragile this kind of history is. Everything in this post comes from copies people happened to save: a player's client rip from 2016, a leaked place file from 2017, a few snapshots from 2025. Without archivists and collectors, the Internet Archive, or other preservation efforts, none of this would be left to look at.
