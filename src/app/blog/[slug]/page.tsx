@@ -178,10 +178,10 @@ export default async function BlogPost({
 
   const heading = (
     <>
-      <h1 className="text-center md:text-[1.2vw] mb-[1%]">
+      <h1 className="text-center md:text-[1.2vw]">
         {frontmatter.title ?? "Untitled"}
       </h1>
-      <p className="text-center md:text-[1vw] mb-[2%]">
+      <p className="text-center md:text-[.7vw] mb-[2%]">
         <PostDate date={frontmatter.date} />
       </p>
     </>
@@ -194,7 +194,7 @@ export default async function BlogPost({
           <img
             src={frontmatter.thumbnailUrl}
             alt=""
-            className="block w-full aspect-[3/1] object-cover"
+            className="block w-full aspect-video md:aspect-[3/1] object-cover"
           />
           <div className="absolute inset-x-0 bottom-0 pt-[10%] px-4 bg-gradient-to-t from-black/95 to-transparent">
             {heading}
