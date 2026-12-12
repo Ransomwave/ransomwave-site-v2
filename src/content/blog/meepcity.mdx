@@ -1,7 +1,7 @@
 ---
 title: "A technical look back at MeepCity"
-date: "2026-12-11"
-description: "A technical look back at how MeepCity was built."
+date: "2026-12-12"
+description: "An in-depth peek inside the codebase of one of Roblox's most iconic games."
 thumbnailUrl: "/blog-content/meepcity/thumbnail.jpg"
 ---
 
@@ -51,7 +51,7 @@ local pcall, _G, script, game, workspace, getfenv, setfenv, getmetatable, setmet
 
 This wasn't just superstition: in Lua 5.1, reading a local is cheaper than looking up a global, so it gave a real (if small) speedup. Luau's built-in optimizations have since made it pointless.
 
-The general notion of architecture or "best practices" was also still in its infancy. With few good resources, a lot of people were left to their own devices to figure out how to structure their code. Knit's lineage traces back to this era, starting as "[Team Crazy Game Framework](https://github.com/master3395/TeamCrazyGameFramework)" before becoming AeroGameFramework and, eventually, Knit.
+The general notion of architecture or "best practices" was also still in its infancy. With few good resources, a lot of people were left to their own devices to figure out how to structure their code. Popular framework [Knit](https://medium.com/@sleitnick/knit-its-history-and-how-to-build-it-better-3100da97b36) actually traces back to this era, starting as "[Team Crazy Game Framework](https://github.com/master3395/TeamCrazyGameFramework)" before becoming AeroGameFramework and, eventually, Knit.
 
 "Single Script Architecture" (SSA) was starting to take shape, even though the name itself wouldn't be coined until around late 2017. The idea was to have a single entry point for the server and client, with all other scripts being modules that were required from that entry point. However, outside of the (then private) DevForum and experienced circles, most still used the "one script per object" approach, which was easier to reason about but harder to maintain.
 
@@ -97,7 +97,16 @@ The first surprise when opening the place file is how _few_ scripts there are. N
 
 The entire server is a single `Script` in `ServerScriptService`, clocking in at a whopping 7,872 lines. The client is a single `LocalScript` in `StarterGui` that loads over 40 ModuleScripts from `ReplicatedStorage.ClientClasses`, one per feature: `Cafe`, `Doors`, `EstateEdit`, `Fishing`, `Hospital`, `PetShop`, and so on.
 
+<ImageGrid columns={2}>
+  ![The server-side portion](/blog-content/meepcity/server.png)
+
+![The "ClientClasses" folder](/blog-content/meepcity/client-classes.png)
+
+</ImageGrid>
+
 That's Single Script Architecture, a good while before the name caught on, in a game where the "one script per object" approach would've been the norm.
+
+To be fair, there are a few other scripts tucked under it: four disabled maintenance scripts (more on those later) and Roblox's default character sound script. But only one of them runs the game. And while the client splits its features into modules, the server is mostly one enormous file, with only a handful of helper modules on the side.
 
 Every module follows the exact same template:
 
@@ -132,7 +141,11 @@ A `Private` table for internal state and functions, a `Public` table that gets r
 
 ### Networking: two remotes and a very long if-statement
 
-The whole game talks through exactly two remotes: a `RemoteFunction` called `Connection` and a `RemoteEvent` called `ConnectionEvent`. Every request type has a numeric ID in a shared `Constants` module, and the server handles them in one giant `if`/`elseif` chain with around 135 branches:
+The whole game talks through exactly two remotes: a `RemoteFunction` called `Connection` and a `RemoteEvent` called `ConnectionEvent`.
+
+![The two remotes](/blog-content/meepcity/remotes.png)
+
+Every request type has a numeric ID in a shared `Constants` module, and the server handles them in one giant `if`/`elseif` chain with around 135 branches:
 
 ```lua
 Server.Connection.OnServerInvoke = function(PlayerObject, e, ...)
@@ -179,7 +192,11 @@ local StaticWorlds = {
 
 On the server, each virtual world is just a folder with `Players`, `Objects`, and `Doors` inside. Doors have their own enter and exit queues, so walking through one is a request to the server rather than a `Touched` event. Estates are virtual worlds too, created on demand with IDs counting up from 10,000.
 
-The client is where the trick happens. Areas you're not in are kept out of the way in `Lighting`, and only the one you're in is in `Workspace`. As for other players, the client checks which world each of them is in, and simply moves everyone else's character out of the `Workspace`, _on your machine only_:
+The client is where the trick happens. Areas you're not in are kept out of the way in `Lighting`, and only the one you're in is in `Workspace`.
+
+![](/blog-content/meepcity/lighting.png)
+
+As for other players, the client checks which world each of them is in, and simply moves everyone else's character out of the `Workspace`, _on your machine only_:
 
 ```lua
 if not PlayerIsInVW then
@@ -257,7 +274,7 @@ Separately, whenever you're holding something like an ice cream or a coffee, a s
 
 **Tweens.** All of those bouncy UI animations run on a bundled tweening library with the classic Robert Penner easing functions, stepped manually on every `RenderStepped`. `TweenService` wasn't around yet.
 
-**3D items in the UI.** To preview furniture and items in shop menus, MeepCity uses a community module (Module3D, by CloneTrooper1019 aka. MaximumADHD) that places the actual 3D model in front of the camera and lines it up with a GUI frame. This was years before `ViewportFrame`!
+**3D items in the UI.** To preview furniture and items in shop menus, MeepCity uses a community module ([Module3D](https://devforum.roblox.com/t/3d-gui-module/5183), by MaximumADHD) that places the actual 3D model in front of the camera and lines it up with a GUI frame. This was years before `ViewportFrame`!
 
 **Player collisions.** Whether players bump into each other is controlled by an extra invisible `Collision` part on each character, which the client turns on and off.
 
