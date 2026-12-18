@@ -6,7 +6,7 @@ export default function BackgroundLayer() {
   return (
     <>
       {/* Animated background */}
-      <div className="fixed top-0 left-0 w-full h-full -z-10 bg-cover bg-[url('/images/bg/bg.webp')] animate-[bg-scroll_5s_linear_infinite]" />
+      <div className="fixed top-0 left-0 w-full h-full -z-10 bg-[length:1920px_1080px] bg-[url('/images/bg/bg.webp')] animate-[bg-scroll_60s_linear_infinite]" />
 
       {/* Top overlay */}
       <Image
